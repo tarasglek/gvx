@@ -835,6 +835,76 @@ func BuildGuestForkELF64(targetArch string) ([]byte, error) {
 	return img, nil
 }
 
+// BuildGuestSignalfdModifyELF64 synthesizes a PIE Linux ELF64 executable for
+// targetArch ("arm64" or "amd64") that creates a signalfd for SIGTERM, calls
+// signalfd4 again on that fd to change its mask, and exits with the second
+// result minus the first: 0 when the change returns the fd, as Linux does.
+func BuildGuestSignalfdModifyELF64(targetArch string) ([]byte, error) {
+	const codeOffset = 0x100
+	var code []byte
+	var machine uint16
+
+	switch targetArch {
+	case "arm64", "aarch64":
+		machine = uint16(elf.EM_AARCH64)
+		call := []uint32{
+			0x910003e1,             // MOV X1, SP (mask)
+			0xd2800102,             // MOVZ X2, #8 (sizemask)
+			0xd2800003,             // MOVZ X3, #0 (flags)
+			0xd2800008 | (74 << 5), // MOVZ X8, #74 (SYS_signalfd4)
+			0xd4000001,             // SVC #0
+		}
+		words := []uint32{
+			0xd2800009 | (0x4000 << 5), // MOVZ X9, #0x4000 (SIGTERM bit)
+			0xf81f0fe9,                 // STR X9, [SP, #-16]!
+			0x92800000,                 // MOVN X0, #0 (fd -1: create)
+		}
+		words = append(words, call...)
+		words = append(words, 0xaa0003f3) // MOV X19, X0
+		words = append(words, 0xaa1303e0) // MOV X0, X19 (fd: change mask)
+		words = append(words, call...)
+		words = append(words,
+			0xcb130000, // SUB X0, X0, X19
+			0xd2800bc8, // MOVZ X8, #94 (SYS_exit_group)
+			0xd4000001, // SVC #0
+		)
+		code = encodeARM64Words(words)
+
+	case "amd64", "x86_64":
+		machine = uint16(elf.EM_X86_64)
+		call := []byte{
+			0x48, 0x89, 0xe6, // MOV RSI, RSP (mask)
+			0x48, 0xc7, 0xc2, 0x08, 0x00, 0x00, 0x00, // MOV RDX, 8 (sizemask)
+			0x4d, 0x31, 0xd2, // XOR R10, R10 (flags)
+			0x48, 0xc7, 0xc0, 0x21, 0x01, 0x00, 0x00, // MOV RAX, 289 (SYS_signalfd4)
+			0x0f, 0x05, // SYSCALL
+		}
+		code = append(code,
+			0x68, 0x00, 0x40, 0x00, 0x00, // PUSH 0x4000 (SIGTERM bit)
+			0x48, 0xc7, 0xc7, 0xff, 0xff, 0xff, 0xff, // MOV RDI, -1 (create)
+		)
+		code = append(code, call...)
+		code = append(code,
+			0x48, 0x89, 0xc3, // MOV RBX, RAX
+			0x48, 0x89, 0xdf, // MOV RDI, RBX (fd: change mask)
+		)
+		code = append(code, call...)
+		code = append(code,
+			0x48, 0x29, 0xd8, // SUB RAX, RBX
+			0x48, 0x89, 0xc7, // MOV RDI, RAX
+			0x48, 0xc7, 0xc0, 0xe7, 0x00, 0x00, 0x00, // MOV RAX, 231 (SYS_exit_group)
+			0x0f, 0x05, // SYSCALL
+		)
+
+	default:
+		return nil, fmt.Errorf("gvx: unsupported ELF64 target architecture %q", targetArch)
+	}
+
+	img := makeSingleSegmentELF64(uint16(elf.ET_DYN), machine, 0, uint32(elf.PF_R|elf.PF_X))
+	copy(img[codeOffset:], code)
+	return img, nil
+}
+
 // BuildPatchableSyscallProbeELF64 synthesizes a PIE Linux ELF64 executable for
 // targetArch ("arm64" or "amd64") that:
 //  1. Executes SYS_getpid in a loop 8 times using the exact 5-byte amd64

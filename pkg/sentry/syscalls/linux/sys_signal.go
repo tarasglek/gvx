@@ -494,7 +494,8 @@ func sharedSignalfd(t *kernel.Task, fd int32, sigset hostarch.Addr, sigsetsize u
 		// Is this a signalfd?
 		if sfd, ok := file.Impl().(*signalfd.SignalFileDescription); ok {
 			sfd.SetMask(mask)
-			return 0, nil, nil
+			// Linux returns the fd; callers keep the result as their signalfd.
+			return uintptr(fd), nil, nil
 		}
 
 		// Not a signalfd.

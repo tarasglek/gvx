@@ -526,3 +526,8 @@ seam pkg/sentry/devices/tundev/tundev.go
 seam pkg/sentry/socket/netstack/tun.go
 seam pkg/tcpip/link/tun/device.go
 seam pkg/tcpip/link/tun/tun_state_autogen.go
+
+# Content seams: Linux behavior that programs depend on.
+# signalfd4 on an existing signalfd returns that fd, not 0; dinit's event loop
+# keeps the result as its signalfd.
+seam pkg/sentry/syscalls/linux/sys_signal.go
