@@ -296,6 +296,7 @@ func executeSandboxWithControl(ctx context.Context, sb *gvx.Sandbox, cfg *gvx.Co
 	defer stopControl()
 
 	reportSandboxStartup(stderr, sb, cfg, autoPlatform)
+	defer forwardSignalsTo(ctx, sb.Signal)()
 	exitCode, err := sb.Run(ctx)
 	stopControl()
 	if errors.Is(err, gvx.ErrMemoryLimit) {

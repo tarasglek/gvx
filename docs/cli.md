@@ -263,6 +263,8 @@ Tunables configure host-side ceilings and timeouts for which Linux defines no gu
 
 Guest `argv` concatenates `Entrypoint` and `Cmd`, with CLI flags overriding image defaults. Passing `--entrypoint` discards image `Cmd`, matching Docker. Environment variables apply in order: image `Env`, `--env-file`, then `-e`. Default `PATH`, `HOME`, and `HOSTNAME` populate when absent, and `-t` adds `TERM=xterm`.
 
+The first `SIGINT` or `SIGTERM` that `rungvx run` or `rungvx restore` receives goes to guest PID 1, as `docker run --sig-proxy` does; `rungvx` keeps running and exits with the guest's status (`143` when PID 1 has no handler). A second signal, a signal before the guest runs, or a failed delivery stops the guest at once with `SIGKILL`, as before. Send `SIGKILL` to `rungvx` to stop the guest without a grace period. Other subcommands still stop on the first signal.
+
 ### 4.2 User and Permissions
 
 Guest identity resolves from `--user`, then image `User`, else `root`. Named accounts resolve against guest `/etc/passwd` and `/etc/group`; unlisted numeric UIDs receive GID `0` and home `/`. Passing `name` alone loads supplementary groups, whereas `name:group` sets none. Non-root users start without Linux capabilities, and `/` carries mode `0755`.

@@ -69,8 +69,14 @@ func Main(args []string) int {
 // MainWithPlugins runs the rungvx CLI with the supplied compile-time extension
 // plugins attached to flag parsing, sandbox configuration, and version output.
 func MainWithPlugins(args []string, plugins ...CLIPlugin) int {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	sigCh := make(chan os.Signal, 2)
+	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sigCh)
+	relay := &signalRelay{}
+	go relay.serve(sigCh, cancel)
+	ctx = context.WithValue(ctx, signalRelayKey{}, relay)
 
 	return executeCLIWithPlugins(ctx, args, os.Stdin, os.Stdout, os.Stderr, plugins)
 }

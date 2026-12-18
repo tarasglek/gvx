@@ -423,6 +423,21 @@ func (s *Sandbox) handleProcSignal(ctx context.Context, stream *control.Stream, 
 	return stream.Reply(reply)
 }
 
+// Signal delivers the named POSIX signal to guest PID 1 while Run executes.
+// The guest decides how to stop; Signal neither waits nor escalates.
+func (s *Sandbox) Signal(sigName string) error {
+	sig, err := parseLinuxSignal(sigName)
+	if err != nil {
+		return err
+	}
+	_, evAttrs, err := s.sendProcessSignal(control.ProcSignalRequest{}, sig, sigName)
+	if err != nil {
+		return err
+	}
+	s.emitEvent("proc", "signal", evAttrs)
+	return nil
+}
+
 func toControlLogRecord(r kernel.KernelLogRecord) control.KernelLogRecord {
 	return control.KernelLogRecord{
 		Seq:   r.Seq,
