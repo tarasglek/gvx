@@ -531,3 +531,6 @@ seam pkg/tcpip/link/tun/tun_state_autogen.go
 # signalfd4 on an existing signalfd returns that fd, not 0; dinit's event loop
 # keeps the result as its signalfd.
 seam pkg/sentry/syscalls/linux/sys_signal.go
+# The VDSO is named [vdso] in /proc/self/maps; uProot's in-process exec keeps
+# named kernel mappings and unmaps the rest.
+seam pkg/sentry/loader/vdso.go

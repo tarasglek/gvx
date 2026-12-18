@@ -221,10 +221,11 @@ func PrepareVDSO(mf *pgalloc.MemoryFile) (*VDSO, error) {
 
 	return &VDSO{
 		ParamPage: mm.NewSpecialMappable("[vvar]", mf, paramPage),
-		// TODO(gvisor.dev/issue/157): Don't advertise the VDSO, as
-		// some applications may not be able to handle multiple [vdso]
-		// hints.
-		vdso:  mm.NewSpecialMappable("", mf, vdso),
+		// Named as on Linux: programs that replace their own image
+		// (uProot) keep the mappings named [vdso] and [vvar] and unmap
+		// the rest. gvx maps no host VDSO into the guest, so there is
+		// one [vdso] (gvisor.dev/issue/157).
+		vdso:  mm.NewSpecialMappable("[vdso]", mf, vdso),
 		os:    info.os,
 		arch:  info.arch,
 		phdrs: info.phdrs,

@@ -6,6 +6,8 @@ This file records the observable changes of each `gvx` release. The release work
 
 `signalfd4` on an existing signalfd returns that fd, as Linux does, instead of `0`. Event loops that keep the result as their signalfd (dinit's) failed with `EINVAL` at startup.
 
+`/proc/self/maps` names the VDSO `[vdso]`, as Linux does. Programs that replace their own image without `execve` (uProot) keep the named kernel mappings and unmap the rest, so the next program crashed in the dynamic loader reading the unmapped VDSO.
+
 `rungvx run` and `rungvx restore` pass their first `SIGINT` or `SIGTERM` to guest PID 1 and wait for the guest to exit, so the guest can stop gracefully; a second signal stops it at once. Before, any signal killed the guest without delivering it and `rungvx` exited `1` with `context canceled`.
 
 ## [v0.41.10052026121400] - 2026-12-17
