@@ -534,3 +534,6 @@ seam pkg/sentry/syscalls/linux/sys_signal.go
 # The VDSO is named [vdso] in /proc/self/maps; uProot's in-process exec keeps
 # named kernel mappings and unmaps the rest.
 seam pkg/sentry/loader/vdso.go
+# MapInternal looks up each step: a host mapping that merges with the next
+# segment made it skip ranges (SIGSEGV on exec of a file another task maps).
+seam pkg/sentry/fsutil/mmap_precise_file.go

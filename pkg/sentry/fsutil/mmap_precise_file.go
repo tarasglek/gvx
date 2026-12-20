@@ -168,35 +168,27 @@ func (f *MmapPreciseFile) MapInternal(fr memmap.FileRange, at hostarch.AccessTyp
 
 	origFR := fr
 	var blocks []safemem.Block
-	seg, gap := f.mappings.Find(fr.Start)
-	for seg.Ok() || gap.Ok() {
-		if seg.Ok() {
-			block, newSeg, errno := f.mapInternalSegment(&fr, seg, prot, at.Write)
-			if errno != 0 {
-				return safemem.BlockSeq{}, errno
-			}
-			blocks = append(blocks, block)
-			seg, gap = newSeg.NextNonEmpty()
-
-			if fr.Length() == 0 {
-				break
-			}
+	for fr.Length() > 0 {
+		// Look up fr.Start on every step instead of walking iterators:
+		// mapInternalGap can merge the new segment with its successor, so
+		// the segment after the returned one need not contain fr.Start.
+		var (
+			block safemem.Block
+			errno syscall.Errno
+		)
+		start := fr.Start
+		if seg, gap := f.mappings.Find(fr.Start); seg.Ok() {
+			block, _, errno = f.mapInternalSegment(&fr, seg, prot, at.Write)
+		} else {
+			block, _, errno = f.mapInternalGap(&fr, gap, prot, at.Write)
 		}
-		if gap.Ok() {
-			block, newSeg, errno := f.mapInternalGap(&fr, gap, prot, at.Write)
-			if errno != 0 {
-				return safemem.BlockSeq{}, errno
-			}
-			blocks = append(blocks, block)
-			seg, gap = newSeg.NextSegment(), mappingGapIterator{}
-
-			if fr.Length() == 0 {
-				break
-			}
+		if errno != 0 {
+			return safemem.BlockSeq{}, errno
 		}
-	}
-	if fr.Length() > 0 {
-		return safemem.BlockSeq{}, fmt.Errorf("failed to map range %v", origFR)
+		if fr.Start <= start {
+			return safemem.BlockSeq{}, fmt.Errorf("failed to map range %v", origFR)
+		}
+		blocks = append(blocks, block)
 	}
 
 	return safemem.BlockSeqFromSlice(blocks), nil
