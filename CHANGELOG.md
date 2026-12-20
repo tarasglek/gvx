@@ -4,6 +4,8 @@ This file records the observable changes of each `gvx` release. The release work
 
 ## [Unreleased]
 
+## [v0.41.10052026121400-rb.3] - 2026-12-20
+
 Host files mapped directly (systrap, read-only `hostfs`) no longer fail with `SIGSEGV` or `EFAULT`. When a new host mapping merged with the next one, `MmapPreciseFile.MapInternal` skipped the merged range. A second exec of a binary that a running process maps (Miniflux) crashed in about one boot in six.
 
 ## [v0.41.10052026121400-rb.2] - 2026-12-18
